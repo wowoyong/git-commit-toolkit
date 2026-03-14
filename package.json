@@ -3,8 +3,26 @@
   "version": "1.0.0",
   "description": "Global git commit automation — conventional commits validation, auto-formatting, Claude Code skill",
   "scripts": {
-    "install-hooks": "node scripts/install-hooks.js",
-    "uninstall-hooks": "node scripts/uninstall-hooks.js"
+    "build": "tsc",
+    "install-hooks": "node scripts/install-hooks.js"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "main": "dist/server.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wowoyong/git-commit-toolkit.git"
+  },
+  "keywords": [],
+  "author": "",
+  "bugs": {
+    "url": "https://github.com/wowoyong/git-commit-toolkit/issues"
+  },
+  "homepage": "https://github.com/wowoyong/git-commit-toolkit#readme",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.27.1"
+  },
+  "devDependencies": {
+    "@types/node": "^25.5.0",
+    "typescript": "^5.9.3"
+  }
 }

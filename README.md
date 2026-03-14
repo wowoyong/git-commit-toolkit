@@ -4,17 +4,67 @@
 
 여러 프로젝트의 커밋 메시지를 [Conventional Commits](https://www.conventionalcommits.org/) 형식으로 통일하여, 자동 블로그 포스트 생성 시 커밋 히스토리를 일관되게 파싱할 수 있도록 합니다.
 
-## 주요 기능
+## 구성
 
-### 1. commit-msg Hook — 커밋 메시지 검증
+| 계층 | 구성요소 | 설명 |
+|------|---------|------|
+| Git Hook | `commit-msg` | 커밋 시 Conventional Commits 형식 자동 검증 |
+| Git Hook | `pre-commit` | 민감 파일(.env, credentials) 커밋 차단 |
+| MCP 플러그인 | `git-commit-toolkit` | Claude Code에서 커밋 분석/생성/push 자동화 |
+| Claude 커맨드 | `/auto-commit` | 변경사항 분석 후 자동 커밋 |
+| Claude 커맨드 | `/commit-push` | 자동 커밋 + push |
 
-커밋 시 메시지가 Conventional Commits 형식인지 자동 검증합니다.
+## MCP 플러그인 도구
+
+Claude Code에서 사용 가능한 도구:
+
+| 도구 | 설명 |
+|------|------|
+| `git_analyze_diff` | 현재 변경사항(staged/unstaged/untracked) 분석 |
+| `git_suggest_type` | 변경 파일을 분석하여 적절한 커밋 타입 추천 |
+| `git_validate_message` | 커밋 메시지 Conventional Commits 형식 검증 |
+| `git_auto_commit` | 스테이징된 변경사항을 자동 커밋 |
+| `git_commit_push` | 자동 커밋 + 원격 push |
+| `git_recent_commits` | 최근 커밋 히스토리 조회 |
+
+## 설치
+
+### 1. Git Hooks 전역 설치
+
+```bash
+git clone https://github.com/wowoyong/git-commit-toolkit.git
+cd git-commit-toolkit
+npm install && npm run build
+node scripts/install-hooks.js --global
+```
+
+설치 후 모든 git 프로젝트에서 자동으로 커밋 메시지가 검증됩니다.
+
+### 2. Claude Code MCP 플러그인 등록
+
+```bash
+claude mcp add --transport stdio git-commit-toolkit \
+  --scope user \
+  -- node /path/to/git-commit-toolkit/dist/server.js
+```
+
+등록 후 Claude Code에서 커밋 자동화 도구를 사용할 수 있습니다.
+
+### 3. Claude Code 커맨드 설치 (선택)
+
+`~/.claude/commands/` 디렉토리에 커맨드 파일을 복사합니다:
+
+```bash
+cp commands/*.md ~/.claude/commands/
+```
+
+## 커밋 메시지 형식
 
 ```
-feat: 사용자 인증 기능 추가          ✅ 통과
-fix(auth): 로그인 토큰 만료 처리      ✅ 통과
-refactor: API URL 설정 통합          ✅ 통과
-updated something                    ❌ 차단
+feat: 사용자 인증 기능 추가          ✅
+fix(auth): 로그인 토큰 만료 처리      ✅
+refactor: API URL 설정 통합          ✅
+updated something                    ❌
 ```
 
 **허용 타입:**
@@ -32,58 +82,6 @@ updated something                    ❌ 차단
 | `perf` | 성능 개선 |
 | `build` | 빌드 시스템 변경 |
 | `revert` | 되돌리기 |
-
-추가 검증:
-- 제목 100자 제한
-- Merge 커밋 자동 통과
-- 스코프 지원: `feat(auth): 설명`
-
-### 2. pre-commit Hook — 민감 파일 차단
-
-커밋 전 자동으로 검증합니다.
-
-- `.env`, `credentials.json`, `*.pem`, `*.key` 등 민감 파일 커밋 차단
-- 10MB 이상 대용량 파일 경고
-
-### 3. Claude Code 연동
-
-전역 슬래시 커맨드로 자동 커밋을 지원합니다.
-
-- `/auto-commit` — 변경사항 분석 → Conventional Commits 형식으로 자동 커밋
-- `/commit-push` — 자동 커밋 + push 전 확인
-
-## 설치
-
-### 전역 설치 (권장)
-
-모든 Git 프로젝트에 자동 적용됩니다.
-
-```bash
-git clone https://github.com/wowoyong/git-commit-toolkit.git
-cd git-commit-toolkit
-node scripts/install-hooks.js --global
-```
-
-설치 후 확인:
-
-```bash
-git config --global core.hooksPath
-# 출력: /Users/사용자명/.git-hooks
-```
-
-### 프로젝트별 설치
-
-특정 프로젝트에만 적용합니다.
-
-```bash
-node scripts/install-hooks.js /path/to/your-project
-```
-
-### 전역 설정 해제
-
-```bash
-git config --global --unset core.hooksPath
-```
 
 ## 블로그 자동화 연동
 
@@ -108,11 +106,16 @@ generate-project-post.ts (커밋 파싱)
 
 ```
 git-commit-toolkit/
+├── src/
+│   └── server.ts          # MCP 서버 (TypeScript)
+├── dist/
+│   └── server.js          # MCP 서버 (빌드)
 ├── hooks/
-│   ├── commit-msg      # Conventional Commits 검증
-│   └── pre-commit      # 민감 파일 차단
+│   ├── commit-msg         # Conventional Commits 검증 hook
+│   └── pre-commit         # 민감 파일 차단 hook
 ├── scripts/
-│   └── install-hooks.js # 설치/제거 스크립트
+│   └── install-hooks.js   # 전역/프로젝트별 설치 스크립트
+├── tsconfig.json
 └── package.json
 ```
 
