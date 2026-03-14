@@ -114,6 +114,12 @@ function validateMessage(message: string): string {
     errors.push(`허용되지 않는 타입: "${type}". 허용: ${VALID_TYPES.join(", ")}`);
   }
 
+  // 스코프 형식 검증
+  const scopedMatch = firstLine.match(/^[a-z]+\(([^)]*)\):/);
+  if (scopedMatch && !/^[a-zA-Z0-9_/-]+$/.test(scopedMatch[1])) {
+    errors.push(`스코프에 허용되지 않는 문자: "${scopedMatch[1]}"`);
+  }
+
   if (!firstLine.includes(": ")) {
     errors.push('형식 오류: "type: 설명" 형식이어야 합니다.');
   }
@@ -142,6 +148,18 @@ function autoCommit(type: string, subject: string, scope?: string, body?: string
   if (!subject || subject.trim().length === 0) {
     return "커밋 설명이 비어있습니다.";
   }
+  if (subject.includes("\n")) {
+    return "커밋 설명은 한 줄이어야 합니다.";
+  }
+  if (subject.length > 200) {
+    return "커밋 설명이 너무 깁니다 (최대 200자).";
+  }
+  if (scope && !/^[a-zA-Z0-9_/-]+$/.test(scope)) {
+    return `스코프에 허용되지 않는 문자: "${scope}" (영문, 숫자, -, _, / 만 허용)`;
+  }
+  if (body && body.length > 10000) {
+    return "본문이 너무 깁니다 (최대 10000자).";
+  }
 
   // 스테이징 확인
   const staged = gitSafe("diff", "--cached", "--name-only");
@@ -153,8 +171,9 @@ function autoCommit(type: string, subject: string, scope?: string, body?: string
   let message = scope ? `${type}(${scope}): ${subject}` : `${type}: ${subject}`;
   if (body) message += `\n\n${body}`;
 
-  // Co-authored-by 추가
-  message += "\n\nCo-Authored-By: Claude Opus 4.6 (1M context) <noreply@anthropic.com>";
+  // Co-authored-by 추가 (환경변수로 커스터마이즈 가능)
+  const coAuthor = process.env.GIT_CO_AUTHOR || "Claude <noreply@anthropic.com>";
+  message += `\n\nCo-Authored-By: ${coAuthor}`;
 
   try {
     git("commit", "-m", message);
@@ -172,15 +191,23 @@ function commitAndPush(type: string, subject: string, scope?: string): string {
 
   try {
     const branch = git("rev-parse", "--abbrev-ref", "HEAD");
-    git("push", "origin", branch);
-    return `${commitResult}\n\n🚀 Push 완료 → origin/${branch}`;
+    let remote = "origin";
+    try {
+      const upstream = git("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}");
+      remote = upstream.split("/")[0];
+    } catch {
+      // upstream 미설정 시 origin 사용
+    }
+    git("push", remote, branch);
+    return `${commitResult}\n\n🚀 Push 완료 → ${remote}/${branch}`;
   } catch (e: any) {
     return `${commitResult}\n\n❌ Push 실패: ${e.message}`;
   }
 }
 
 function getRecentCommits(count: number = 10): string {
-  return gitSafe("log", `--oneline`, `-${count}`);
+  const safeCount = Math.min(Math.max(1, Math.floor(Number(count) || 10)), 100);
+  return gitSafe("log", "--oneline", `-${safeCount}`);
 }
 
 // --- MCP Server ---
@@ -262,16 +289,35 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         result = suggestCommitType();
         break;
       case "git_validate_message":
-        result = validateMessage(args?.message as string);
+        if (!args?.message || typeof args.message !== "string") {
+          result = "message 파라미터가 필요합니다.";
+          break;
+        }
+        result = validateMessage(args.message);
         break;
       case "git_auto_commit":
-        result = autoCommit(args?.type as string, args?.subject as string, args?.scope as string, args?.body as string);
+        if (!args?.type || !args?.subject) {
+          result = "type과 subject 파라미터가 필요합니다.";
+          break;
+        }
+        result = autoCommit(
+          String(args.type), String(args.subject),
+          args.scope ? String(args.scope) : undefined,
+          args.body ? String(args.body) : undefined
+        );
         break;
       case "git_commit_push":
-        result = commitAndPush(args?.type as string, args?.subject as string, args?.scope as string);
+        if (!args?.type || !args?.subject) {
+          result = "type과 subject 파라미터가 필요합니다.";
+          break;
+        }
+        result = commitAndPush(
+          String(args.type), String(args.subject),
+          args.scope ? String(args.scope) : undefined
+        );
         break;
       case "git_recent_commits":
-        result = getRecentCommits((args?.count as number) || 10);
+        result = getRecentCommits(Number(args?.count) || 10);
         break;
       default:
         result = `알 수 없는 도구: ${name}`;

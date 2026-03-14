@@ -60,9 +60,29 @@ function installGlobal() {
   for (const hook of HOOK_FILES) {
     const src = path.join(HOOKS_DIR, hook);
     const dst = path.join(globalHooksDir, hook);
+
+    // 기존 훅 백업
+    if (fs.existsSync(dst)) {
+      const existing = fs.readFileSync(dst, 'utf8');
+      if (!existing.includes('Conventional Commits')) {
+        fs.copyFileSync(dst, dst + '.backup');
+        console.log(`  Backup: ${hook} -> ${dst}.backup`);
+      }
+    }
+
     fs.copyFileSync(src, dst);
     fs.chmodSync(dst, 0o755);
     console.log(`  Installed: ${hook} -> ${dst}`);
+  }
+
+  // 기존 core.hooksPath 확인
+  try {
+    const currentPath = execFileSync('git', ['config', '--global', '--get', 'core.hooksPath'], { encoding: 'utf-8' }).trim();
+    if (currentPath && currentPath !== globalHooksDir) {
+      console.log(`  기존 hooksPath 발견: ${currentPath} (덮어쓰기)`);
+    }
+  } catch {
+    // 미설정 상태 — 정상
   }
 
   execFileSync('git', ['config', '--global', 'core.hooksPath', globalHooksDir]);
