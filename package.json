@@ -1,0 +1,10 @@
+{
+  "name": "git-commit-toolkit",
+  "version": "1.0.0",
+  "description": "Global git commit automation — conventional commits validation, auto-formatting, Claude Code skill",
+  "scripts": {
+    "install-hooks": "node scripts/install-hooks.js",
+    "uninstall-hooks": "node scripts/uninstall-hooks.js"
+  },
+  "license": "MIT"
+}

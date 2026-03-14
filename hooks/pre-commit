@@ -1,0 +1,49 @@
+#!/bin/sh
+# Pre-commit hook: 기본 검증
+# - 민감 파일 커밋 방지 (.env, credentials, secrets)
+# - 대용량 파일 경고 (10MB+)
+# - 디버그 코드 감지 (console.log 등은 너무 많으므로 skip)
+
+# 색상 정의
+RED='\033[0;31m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
+
+# 1. 민감 파일 체크
+SENSITIVE_PATTERNS=".env
+.env.local
+.env.production
+credentials.json
+service-account.json
+*.pem
+*.key
+id_rsa"
+
+staged_files=$(git diff --cached --name-only --diff-filter=ACM)
+
+for pattern in $SENSITIVE_PATTERNS; do
+  matched=$(echo "$staged_files" | grep -E "^${pattern}$" || true)
+  if [ -n "$matched" ]; then
+    echo ""
+    echo "${RED}  민감 파일이 스테이징되어 있습니다: ${matched}${NC}"
+    echo "  git reset HEAD ${matched} 로 제거하세요."
+    echo ""
+    exit 1
+  fi
+done
+
+# 2. 대용량 파일 경고 (10MB 이상)
+for file in $staged_files; do
+  if [ -f "$file" ]; then
+    size=$(wc -c < "$file" 2>/dev/null || echo 0)
+    if [ "$size" -gt 10485760 ]; then
+      size_mb=$((size / 1048576))
+      echo ""
+      echo "${YELLOW}  경고: 대용량 파일 (${size_mb}MB): ${file}${NC}"
+      echo "  .gitignore에 추가하거나 Git LFS를 사용하세요."
+      echo ""
+    fi
+  fi
+done
+
+exit 0
