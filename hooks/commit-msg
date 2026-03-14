@@ -6,19 +6,31 @@ commit_msg_file="$1"
 commit_msg=$(head -1 "$commit_msg_file")
 
 # Merge 커밋은 통과
-if echo "$commit_msg" | grep -qE "^Merge "; then
-  exit 0
-fi
+case "$commit_msg" in
+  Merge*) exit 0 ;;
+esac
 
-# Co-Authored-By만 있는 경우 통과 (amend 등)
+# 빈 메시지 통과
 if [ -z "$commit_msg" ]; then
   exit 0
 fi
 
-# Conventional Commits 패턴 검증
-pattern="^(feat|fix|refactor|ci|docs|test|chore|style|perf|build|revert)(\(.+\))?: .{1,}"
+# type 추출 (콜론 앞부분, 괄호 제거)
+msg_type=$(echo "$commit_msg" | sed 's/^\([a-z]*\).*/\1/')
 
-if ! echo "$commit_msg" | grep -qE "$pattern"; then
+# 콜론+공백 포함 여부
+has_colon=$(echo "$commit_msg" | grep -c ": ")
+
+# 허용 타입 목록
+valid=0
+for t in feat fix refactor ci docs test chore style perf build revert; do
+  if [ "$msg_type" = "$t" ]; then
+    valid=1
+    break
+  fi
+done
+
+if [ "$valid" -eq 0 ] || [ "$has_colon" -eq 0 ]; then
   echo ""
   echo "  커밋 메시지가 Conventional Commits 형식이 아닙니다."
   echo ""
